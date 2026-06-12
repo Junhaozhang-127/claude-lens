@@ -208,34 +208,66 @@ def handle_stop(state: dict, hook_input: dict) -> dict:
     return state
 
 
+def _resolve_transcript_path(state: dict, hook_input: dict) -> str | None:
+    """Resolve transcript path from multiple possible sources.
+
+    Priority:
+      1. hook_input.transcript_path (provided by Claude Code hook)
+      2. state.transcript_path (cached from previous hook)
+      3. <cwd>/.claude/transcript.jsonl (derived)
+      4. <cwd>/.claude/transcripts/<session_id>.jsonl (alternative location)
+    """
+    # Source 1: hook input
+    path = hook_input.get("transcript_path")
+    if path:
+        return path
+
+    # Source 2: cached in state
+    path = state.get("transcript_path")
+    if path:
+        return path
+
+    # Source 3 & 4: derive from cwd
+    cwd = state.get("cwd") or hook_input.get("cwd")
+    if not cwd:
+        return None
+
+    cwd_path = Path(cwd)
+
+    # Common transcript locations
+    candidates = [
+        cwd_path / ".claude" / "transcript.jsonl",
+        cwd_path / ".claude" / "transcripts" / f"{state.get('session_id', 'unknown')}.jsonl",
+    ]
+
+    for candidate in candidates:
+        if candidate.exists():
+            return str(candidate)
+
+    return None
+
+
 def _refresh_tokens_from_transcript(state: dict, hook_input: dict) -> None:
     """Attempt to read token usage from transcript file."""
-    transcript_path = hook_input.get("transcript_path")
+    transcript_path = _resolve_transcript_path(state, hook_input)
     if not transcript_path:
         return
 
+    # Cache the resolved path for future lookups
+    state["transcript_path"] = transcript_path
+
     try:
         from monitor.transcript_parser import parse_transcript_tokens
-        tokens = parse_transcript_tokens(transcript_path)
+        session_id = state.get("session_id") or hook_input.get("session_id")
+        tokens = parse_transcript_tokens(transcript_path, session_id=session_id)
         if tokens["source_status"] == "available":
             state["tokens"] = tokens
-            _recalculate_cost(state)
+        elif tokens["source_status"] == "partial":
+            # File exists but no usage data yet — keep previous data if any
+            if state["tokens"].get("source_status") != "available":
+                state["tokens"] = tokens
     except ImportError:
         pass  # transcript_parser not available
-
-
-def _recalculate_cost(state: dict) -> None:
-    """Recalculate estimated cost from token data using configured rates."""
-    try:
-        from monitor.pricing import calculate_cost_from_tokens
-        cost = state.get("cost", {})
-        tokens = state.get("tokens", {})
-        if tokens.get("source_status") == "available":
-            estimated = calculate_cost_from_tokens(tokens, cost)
-            cost["estimated"] = estimated
-            cost["rate_source"] = "manual_config"
-    except ImportError:
-        pass
 
 
 def handle_permission_request(state: dict, hook_input: dict) -> dict:

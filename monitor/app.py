@@ -25,10 +25,8 @@ from monitor.state import (  # noqa: E402
     load_state,
     normalize_state,
     format_elapsed,
-    calculate_tool_progress,
 )
 from monitor.widgets.signal_light import SignalLight  # noqa: E402
-from monitor.widgets.tool_activity import ToolActivity  # noqa: E402
 from monitor.widgets.token_stats import TokenStats  # noqa: E402
 
 
@@ -58,13 +56,6 @@ class ClaudeMonitorApp(App):
         color: #e0e0e0;
     }
 
-    #tool-line {
-        height: 1;
-        margin: 0;
-        padding: 0;
-        color: #ccc;
-    }
-
     #token-line {
         height: 1;
         margin: 0;
@@ -81,7 +72,7 @@ class ClaudeMonitorApp(App):
         text-style: bold;
     }
 
-    SignalLight, ToolActivity, TokenStats {
+    SignalLight, TokenStats {
         height: auto;
     }
     """
@@ -122,7 +113,6 @@ class ClaudeMonitorApp(App):
     def compose(self) -> ComposeResult:
         with Vertical(id="panel"):
             yield Static(id="status-line")
-            yield Static(id="tool-line")
             yield Static(id="token-line")
             yield Static(id="closing-countdown")
 
@@ -218,10 +208,7 @@ class ClaudeMonitorApp(App):
         # Line 1: signal light + status text + elapsed
         self._refresh_status_line(state)
 
-        # Line 2: tool activity
-        self._refresh_tool_line(state)
-
-        # Line 3: token stats
+        # Line 2: token stats
         self._refresh_token_line(state)
 
         # Closing countdown
@@ -243,41 +230,18 @@ class ClaudeMonitorApp(App):
             f"[#888]{elapsed}[/#888]"
         )
 
-    def _refresh_tool_line(self, state: dict) -> None:
-        progress = calculate_tool_progress(state)
-        bar_width = 20
-        filled = int(progress["rate"] * bar_width)
-        empty = bar_width - filled
-
-        rate = progress["rate"]
-        if rate >= 0.8:
-            bar_color = "#44cc44"
-        elif rate >= 0.4:
-            bar_color = "#ffaa00"
-        else:
-            bar_color = "#ff4444"
-
-        widget = self.query_one("#tool-line", Static)
-        widget.update(
-            f"[{bar_color}]{'█' * filled}[/{bar_color}]{'░' * empty}  "
-            f"{progress['display_str']}"
-        )
-
     def _refresh_token_line(self, state: dict) -> None:
         from monitor.state import format_tokens
-        from monitor.pricing import format_estimated_cost
 
         tokens = format_tokens(state)
         if not tokens["available"]:
             widget = self.query_one("#token-line", Static)
-            widget.update("Token: unavailable  ¥ --")
+            widget.update("Token: unavailable")
             return
 
-        cost_str = format_estimated_cost(state)
         widget = self.query_one("#token-line", Static)
         widget.update(
-            f"📥 {tokens['input_str']}  📤 {tokens['output_str']}  "
-            f"📦 {tokens['total_str']}  {cost_str}"
+            f"in:{tokens['input_str']}  out:{tokens['output_str']}  tot:{tokens['total_str']}"
         )
 
     def _refresh_closing_line(self, state: dict) -> None:

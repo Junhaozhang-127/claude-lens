@@ -1,8 +1,8 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "claude-monitor",
-  "version": "0.5.0",
-  "description": "Claude Code 工作状态状态栏监控 — 三色信号灯 + 工具活动 + Token 估算",
+  "version": "0.5.1",
+  "description": "Claude Code 实时状态监控 — 三色信号灯 + Token 用量追踪",
   "author": {
     "name": "Junhaozhang-127"
   },

@@ -30,12 +30,27 @@ def _read_hook_input() -> dict:
     return {}
 
 
+def _resolve_transcript_path(cwd: str) -> str | None:
+    """Find the transcript file for the current project."""
+    if not cwd:
+        return None
+    cwd_path = Path(cwd)
+    candidates = [
+        cwd_path / ".claude" / "transcript.jsonl",
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return str(candidate)
+    return None
+
+
 def _init_state_file(state_path: Path, session_id: str, cwd: str) -> None:
     """Create or reset state.json for a new session."""
+    transcript_path = _resolve_transcript_path(cwd)
     state = {
         "schema_version": 1,
         "session_id": session_id or "unknown",
-        "transcript_path": None,
+        "transcript_path": transcript_path,
         "cwd": cwd or str(Path.cwd()),
         "status": "starting",
         "status_text": "启动中",
@@ -102,6 +117,30 @@ def _set_idle(state_path: Path) -> None:
         pass
 
 
+def _load_initial_tokens(state_path: Path) -> None:
+    """Try to load existing token data from the transcript after init."""
+    try:
+        if not state_path.exists():
+            return
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        transcript_path = state.get("transcript_path")
+        if not transcript_path:
+            return
+
+        from monitor.transcript_parser import parse_transcript_tokens
+        session_id = state.get("session_id")
+        tokens = parse_transcript_tokens(transcript_path, session_id=session_id)
+        if tokens["source_status"] in ("available", "partial"):
+            state["tokens"] = tokens
+            tmp_path = state_path.with_suffix(".json.tmp")
+            tmp_path.write_text(
+                json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+            os.replace(str(tmp_path), str(state_path))
+    except Exception:
+        pass
+
+
 def main():
     hook_input = _read_hook_input()
     session_id = hook_input.get("session_id", "unknown")
@@ -111,6 +150,9 @@ def main():
 
     # Initialize state file
     _init_state_file(state_path, session_id, cwd)
+
+    # Try to load existing token data from transcript
+    _load_initial_tokens(state_path)
 
     # Transition to idle (status bar picks this up on next refresh)
     _set_idle(state_path)

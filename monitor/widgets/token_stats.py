@@ -8,14 +8,13 @@ from __future__ import annotations
 from textual.widgets import Static
 
 from monitor.state import format_tokens
-from monitor.pricing import format_estimated_cost
 
 
 class TokenStats(Static):
-    """Renders token usage and cost estimate line.
+    """Renders token usage line.
 
-    Available:   📥 12.4K  📤 38.2K  📦 50.6K  ¥ 0.28
-    Unavailable: Token: unavailable  ¥ --
+    Available:   in:12.4K  out:38.2K  tot:50.6K
+    Unavailable: Token: unavailable
     """
 
     def on_mount(self) -> None:
@@ -26,7 +25,6 @@ class TokenStats(Static):
         tokens = format_tokens(state)
 
         if not tokens["available"]:
-            return f"{tokens['display_str']}  ¥ --"
+            return "Token: unavailable"
 
-        cost_str = format_estimated_cost(state)
-        return f"{tokens['display_str']}  {cost_str}"
+        return f"in:{tokens['input_str']}  out:{tokens['output_str']}  tot:{tokens['total_str']}"

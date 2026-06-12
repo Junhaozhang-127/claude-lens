@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Status line formatter for Claude Monitor.
+"""Status line formatter for Claude Lens.
 
 Called by Claude Code statusLine (type: command) every refreshInterval.
 Reads state.json and outputs a compact one-line status string.
@@ -47,15 +47,6 @@ def _signal_dot(status: str) -> str:
     return f"{_GRAY}●{_RESET}"
 
 
-def _progress_bar(started: int, finished: int) -> str:
-    """10-char progress bar with percentage."""
-    if started <= 0:
-        return "░" * 10 + "   0%"
-    rate = finished / started
-    filled = max(0, min(int(rate * 10), 10))
-    return "█" * filled + "░" * (10 - filled) + f" {int(rate * 100):>3}%"
-
-
 def _token_short(v: int) -> str:
     """Compact token count: 12500 -> '12.5K', 1200000 -> '1.2M'."""
     if v >= 1_000_000:
@@ -63,20 +54,6 @@ def _token_short(v: int) -> str:
     if v >= 1_000:
         return f"{v / 1_000:.1f}K"
     return str(v)
-
-
-def _cost_short(cost: dict) -> str:
-    """Compact cost string like '\xA50.28' or '\xA5 --'."""
-    estimated = cost.get("estimated")
-    if estimated is None:
-        return "\xa5 --"
-    currency = cost.get("currency", "CNY")
-    symbol = "\xa5" if currency == "CNY" else "$"
-    if estimated < 0.01:
-        return f"{symbol}{estimated:.4f}"
-    if estimated < 1:
-        return f"{symbol}{estimated:.3f}"
-    return f"{symbol}{estimated:.2f}"
 
 
 def _truncate(text: str, max_len: int = 16) -> str:
@@ -98,29 +75,21 @@ def main():
 
     status = state.get("status", "idle")
     status_text = _truncate(state.get("status_text", "就绪"))
-    turn = state.get("turn", {})
     tokens = state.get("tokens", {})
-    cost = state.get("cost", {})
 
     dot = _signal_dot(status)
 
-    # Tool progress bar
-    started = max(turn.get("tool_started", 0), 0)
-    finished = max(turn.get("tool_finished", 0), 0)
-    bar = _progress_bar(started, finished)
-
-    # Token segment (only when available)
-    token_part = ""
+    # Token segment
     if tokens.get("source_status") == "available":
         inp = _token_short(tokens.get("input", 0))
         out = _token_short(tokens.get("output", 0))
-        token_part = f" | {inp}/{out}"
+        total = _token_short(tokens.get("total", tokens.get("input", 0) + tokens.get("output", 0)))
+        token_part = f" | in:{inp} out:{out} tot:{total}"
+    else:
+        token_part = " | Token: --"
 
-    # Cost segment
-    cost_part = _cost_short(cost)
-
-    # Assemble
-    line = f"{dot} {status_text} | {bar}{token_part} | {cost_part}"
+    # Assemble: dot + status + token
+    line = f"{dot} {status_text}{token_part}"
 
     if len(line) > 120:
         line = line[:117] + "..."

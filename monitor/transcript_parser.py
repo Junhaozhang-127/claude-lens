@@ -10,8 +10,14 @@ from pathlib import Path
 from typing import Optional
 
 
-def parse_transcript_tokens(transcript_path: str | Path) -> dict:
+def parse_transcript_tokens(
+    transcript_path: str | Path,
+    session_id: str | None = None,
+) -> dict:
     """Parse a transcript JSONL file and extract cumulative token usage.
+
+    If session_id is provided, only entries matching that session are counted.
+    Otherwise, all entries are counted (may include past sessions).
 
     Returns dict with:
         source, source_status, input, output, cache_creation_input,
@@ -48,6 +54,10 @@ def parse_transcript_tokens(transcript_path: str | Path) -> dict:
                 try:
                     entry = json.loads(line)
                 except json.JSONDecodeError:
+                    continue
+
+                # Filter by session_id if provided
+                if session_id and entry.get("session_id") != session_id:
                     continue
 
                 # Try multiple known usage field locations (Claude Code versions vary)

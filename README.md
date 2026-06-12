@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.5.0-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-0.5.1-blue" alt="Version">
   <img src="https://img.shields.io/badge/hooks-12%2F12-brightgreen" alt="Hook Coverage">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
@@ -14,23 +14,23 @@
 
 # Claude Lens
 
-**A real-time Claude Code monitoring plugin — three-color signal light + tool activity + token & cost estimation, all in your status bar.**
+**A real-time Claude Code monitoring plugin — three-color signal light + token usage tracking, all in your status bar.**
 
 ```
-● Working         ████████░░░░░░  53%  |  12.4K/38.2K  |  ¥0.28
+● Working         | in:12.4K out:38.2K tot:50.6K
 ```
 
-Claude Lens integrates directly into [Claude Code](https://docs.anthropic.com/en/docs/claude-code)'s native status bar. No separate terminal window, no network dependency — just a clean, compact status line that tells you what Claude is doing right now.
+Claude Lens integrates directly into [Claude Code](https://docs.anthropic.com/en/docs/claude-code)'s native status bar. No separate terminal window, no network dependency — just a clean, compact status line that tells you what Claude is doing and how many tokens it's using right now.
 
 ## Features
 
 - **Three-color signal light** — Green (idle/ready), Yellow (waiting/error), Red (working/tool-running)
-- **Tool activity progress** — See how many tools are running, completed, or failed in the current turn
-- **Token & cost estimation** — Input/output token counts and estimated cost in your configured currency
+- **Real-time token tracking** — Input/output/total token counts parsed from the session transcript
 - **12/12 Hook coverage** — Every Claude Code lifecycle event is monitored: `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop`, `SessionEnd`, and more
 - **Zero network** — File-bridge architecture (`state.json` + `watchfiles`), everything stays local
 - **Native integration** — Uses Claude Code's built-in `statusLine` feature, no external TUI process
 - **Fault-tolerant** — JSON corruption recovery, file locking for concurrent access, graceful degradation when token data is unavailable
+- **Session-aware** — Token counts are filtered by `session_id`, so you only see current-session data
 
 ## Quick Start
 
@@ -73,19 +73,24 @@ The monitor appears in the status bar automatically on your next session. Status
 ### Status Bar Format
 
 ```
-● STATUS_TEXT | ████████░░ TOOL_PROGRESS% | INPUT/OUTPUT | ¥COST
+● STATUS_TEXT | in:INPUT out:OUTPUT tot:TOTAL
 ```
 
 Example:
 ```
-● Working | ████████░░ 80% | 12.4K/38.2K | ¥0.28
+● Working | in:12.4K out:38.2K tot:50.6K
+```
+
+When token data is not yet available:
+```
+● Working | Token: --
 ```
 
 ## Commands
 
 | Command | Description |
 |---------|-------------|
-| `/claude-monitor status` | Show detailed session state (status, tools, tokens, cost, elapsed time) |
+| `/claude-monitor status` | Show detailed session state (status, tokens, elapsed time) |
 | `/claude-monitor reset` | Reset to default idle state (useful for debugging) |
 
 ## Configuration
@@ -97,12 +102,8 @@ All configurable via `.claude-plugin/plugin.json` or `.claude/settings.local.jso
 | `monitor_enabled` | boolean | `true` | Enable/disable the status bar monitor |
 | `auto_close_delay` | number | `30` | Seconds before auto-close after session end |
 | `token_source` | string | `"auto"` | Token data source: `auto`, `transcript`, or `off` |
-| `pricing.provider` | string | `"deepseek"` | Service provider for cost estimation |
-| `pricing.model` | string | `"deepseek-v4-pro"` | Model for cost estimation |
-| `pricing.currency` | string | `"CNY"` | Currency: `CNY` or `USD` |
-| `pricing.rates.*` | number | — | Per-1M-token rates (input/output/cache) |
 
-> **Disclaimer:** Token and cost displays are estimates. Final billing is determined by your service provider's console.
+> **Disclaimer:** Token counts are parsed from the Claude Code transcript and are cumulative for the current session.
 
 ## Architecture
 
@@ -121,10 +122,9 @@ Claude Code Process (lifecycle events)
                   │
         Claude Code statusLine ← status_line.py (every 2s)
                   │
-        ┌─────────────────────────┐
-        │ ● Working | ████░░ 80%  │
-        │ 12.4K/38.2K | ¥0.28    │
-        └─────────────────────────┘
+        ┌──────────────────────────────┐
+        │ ● Working | in:12.4K out:... │
+        └──────────────────────────────┘
               Status Bar
 ```
 
@@ -132,6 +132,7 @@ Claude Code Process (lifecycle events)
 - **File bridge** — Hooks write to `state.json`; the status line reads it. No shared memory, no sockets.
 - **Atomic writes** — `tmp + os.replace()` ensures the reader never sees a half-written file.
 - **File locking** — `filelock` prevents race conditions from concurrent hook triggers.
+- **Session filtering** — Transcript parser filters by `session_id` so token counts are session-scoped.
 - **Offline-first** — The TUI (`monitor/app.py`) works standalone for development and testing without any Hook dependency.
 
 ## Project Structure
@@ -145,12 +146,10 @@ claude-lens/
 ├── monitor/
 │   ├── app.py                   # Standalone Textual TUI (dev/test use)
 │   ├── state.py                 # State I/O, validation, formatting
-│   ├── pricing.py               # Cost estimation logic
-│   ├── transcript_parser.py     # Transcript JSONL parser
+│   ├── transcript_parser.py     # Transcript JSONL parser (session-aware)
 │   └── widgets/
 │       ├── signal_light.py      # Three-color signal light component
-│       ├── tool_activity.py     # Tool progress bar component
-│       └── token_stats.py       # Token/cost display component
+│       └── token_stats.py       # Token display component
 ├── scripts/
 │   ├── launch_monitor.py        # SessionStart: initialize state.json
 │   ├── update_state.py          # Core hook handler: update state.json
@@ -181,7 +180,7 @@ python scripts/demo_update_state.py waiting_user
 python scripts/demo_update_state.py idle
 ```
 
-The TUI reads `state.json`, watches for changes via `watchfiles`, and renders the three-line compact panel. Press `q` to quit.
+The TUI reads `state.json`, watches for changes via `watchfiles`, and renders the compact panel. Press `q` to quit.
 
 ## License
 
@@ -190,5 +189,5 @@ MIT © Junhaozhang-127
 ---
 
 <p align="center">
-  <sub>Token and cost estimates are for reference only. Final billing is determined by your service provider.</sub>
+  <sub>Token counts are parsed from the Claude Code session transcript and are for reference only.</sub>
 </p>

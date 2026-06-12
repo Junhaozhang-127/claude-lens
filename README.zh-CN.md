@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.5.0-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-0.5.1-blue" alt="Version">
   <img src="https://img.shields.io/badge/hooks-12%2F12-brightgreen" alt="Hook Coverage">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey" alt="Platform">
@@ -14,23 +14,23 @@
 
 # Claude Lens（克劳德透镜）
 
-**Claude Code 实时状态监控插件 — 三色信号灯 + 工具活动 + Token/费用估算，全部集成在底部状态栏。**
+**Claude Code 实时状态监控插件 — 三色信号灯 + Token 用量追踪，全部集成在底部状态栏。**
 
 ```
-● 工作中          ████████░░░░░░  53%  |  12.4K/38.2K  |  ¥0.28
+● 工作中          | in:12.4K out:38.2K tot:50.6K
 ```
 
-Claude Lens 直接集成到 [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 的原生状态栏中。无需单独的终端窗口，零网络依赖——仅凭一行紧凑的状态文字，就能实时掌握 Claude 的工作状态。
+Claude Lens 直接集成到 [Claude Code](https://docs.anthropic.com/en/docs/claude-code) 的原生状态栏中。无需单独的终端窗口，零网络依赖——仅凭一行紧凑的状态文字，就能实时掌握 Claude 的工作状态和 Token 消耗。
 
 ## 功能亮点
 
 - **三色信号灯** — 🟢 绿色（就绪/空闲）、🟡 黄色（等待/异常）、🔴 红色（工作中/工具执行中）
-- **工具活动进度** — 实时显示当前轮次的工具启动数、完成数、失败数和活跃数
-- **Token 与费用估算** — 输入/输出 Token 数量和按配置币种计算的估算费用
+- **实时 Token 追踪** — 从会话 transcript 解析输入/输出/总计 Token 数量
 - **12/12 Hook 全覆盖** — 监控每一个 Claude Code 生命周期事件：`SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`PermissionRequest`、`Stop`、`SessionEnd` 等
 - **零网络依赖** — 文件桥接架构（`state.json` + `watchfiles`），所有数据纯本地流转
 - **原生集成** — 使用 Claude Code 内置的 `statusLine` 功能，无需额外 TUI 进程
 - **容错健壮** — JSON 损坏自动恢复、文件锁防并发、Token 数据不可用时优雅降级
+- **会话隔离** — Token 统计按 `session_id` 过滤，仅显示当前会话数据
 
 ## 快速开始
 
@@ -73,19 +73,24 @@ claude plugin add /path/to/claude-lens
 ### 状态栏格式
 
 ```
-● 状态文字 | ████████░░ 工具进度% | 输入/输出 | ¥费用
+● 状态文字 | in:输入 out:输出 tot:总计
 ```
 
 示例：
 ```
-● 工作中 | ████████░░ 80% | 12.4K/38.2K | ¥0.28
+● 工作中 | in:12.4K out:38.2K tot:50.6K
+```
+
+Token 数据尚未就绪时：
+```
+● 工作中 | Token: --
 ```
 
 ## 命令
 
 | 命令 | 说明 |
 |---------|-------------|
-| `/claude-monitor status` | 查看详细会话状态（状态、工具、Token、费用、耗时） |
+| `/claude-monitor status` | 查看详细会话状态（状态、Token、耗时） |
 | `/claude-monitor reset` | 重置为默认空闲状态（调试用） |
 
 ## 配置项
@@ -97,12 +102,8 @@ claude plugin add /path/to/claude-lens
 | `monitor_enabled` | boolean | `true` | 启用/禁用状态栏监控 |
 | `auto_close_delay` | number | `30` | 会话结束后自动关闭的延迟秒数 |
 | `token_source` | string | `"auto"` | Token 数据来源：`auto`、`transcript` 或 `off` |
-| `pricing.provider` | string | `"deepseek"` | 费用估算的服务商 |
-| `pricing.model` | string | `"deepseek-v4-pro"` | 费用估算的模型 |
-| `pricing.currency` | string | `"CNY"` | 币种：`CNY` 或 `USD` |
-| `pricing.rates.*` | number | — | 每百万 Token 费率（输入/输出/缓存） |
 
-> **声明：** Token 和费用显示均为估算值，仅供参考。最终账单以服务商控制台数据为准。
+> **声明：** Token 数量从 Claude Code 会话 transcript 中解析，为当前会话累计值，仅供参考。
 
 ## 架构设计
 
@@ -121,10 +122,9 @@ Claude Code 主进程（生命周期事件）
                   │
         Claude Code statusLine ← status_line.py（每 2 秒刷新）
                   │
-        ┌─────────────────────────┐
-        │ ● 工作中 | ████░░ 80%   │
-        │ 12.4K/38.2K | ¥0.28    │
-        └─────────────────────────┘
+        ┌──────────────────────────────┐
+        │ ● 工作中 | in:12.4K out:...  │
+        └──────────────────────────────┘
               底部状态栏
 ```
 
@@ -132,6 +132,7 @@ Claude Code 主进程（生命周期事件）
 - **文件桥接** — Hook 脚本写 `state.json`，status line 读取它。无需共享内存，无需网络端口。
 - **原子写入** — `tmp + os.replace()` 确保读取方永远看不到半写入文件。
 - **文件锁** — `filelock` 防止并发 Hook 触发时的竞态条件。
+- **会话过滤** — Transcript 解析器按 `session_id` 过滤，Token 统计限定在当前会话范围。
 - **离线优先** — TUI（`monitor/app.py`）可脱离 Hook 独立运行，方便开发和测试。
 
 ## 项目结构
@@ -145,12 +146,10 @@ claude-lens/
 ├── monitor/
 │   ├── app.py                   # 独立 Textual TUI（开发/测试用）
 │   ├── state.py                 # 状态读写、校验、格式化
-│   ├── pricing.py               # 费用估算逻辑
-│   ├── transcript_parser.py     # Transcript JSONL 解析器
+│   ├── transcript_parser.py     # Transcript JSONL 解析器（会话感知）
 │   └── widgets/
 │       ├── signal_light.py      # 三色信号灯组件
-│       ├── tool_activity.py     # 工具活动进度条组件
-│       └── token_stats.py       # Token/费用显示组件
+│       └── token_stats.py       # Token 显示组件
 ├── scripts/
 │   ├── launch_monitor.py        # SessionStart：初始化 state.json
 │   ├── update_state.py          # 核心 Hook 处理器：更新 state.json
@@ -181,7 +180,7 @@ python scripts/demo_update_state.py waiting_user
 python scripts/demo_update_state.py idle
 ```
 
-TUI 会读取 `state.json`，通过 `watchfiles` 监听文件变化，实时渲染三行紧凑面板。按 `q` 键退出。
+TUI 会读取 `state.json`，通过 `watchfiles` 监听文件变化，实时渲染紧凑面板。按 `q` 键退出。
 
 ## 许可证
 
@@ -190,5 +189,5 @@ MIT © Junhaozhang-127
 ---
 
 <p align="center">
-  <sub>Token 和费用显示均为估算值，仅供参考。最终账单以服务商控制台数据为准。</sub>
+  <sub>Token 数量从 Claude Code 会话 transcript 中解析，仅供参考。</sub>
 </p>
