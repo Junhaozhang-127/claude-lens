@@ -16,8 +16,9 @@ def parse_transcript_tokens(
 ) -> dict:
     """Parse a transcript JSONL file and extract cumulative token usage.
 
-    If session_id is provided, only entries matching that session are counted.
-    Otherwise, all entries are counted (may include past sessions).
+    If session_id is provided, tries filtering first. If that yields 0 results,
+    falls back to counting all entries (session_id may not match across
+    Claude Code versions).
 
     Returns dict with:
         source, source_status, input, output, cache_creation_input,
@@ -26,7 +27,7 @@ def parse_transcript_tokens(
     If the file cannot be read or parsed, returns source_status="unavailable".
     """
     path = Path(transcript_path)
-    result = {
+    empty_result = {
         "source": "transcript",
         "source_status": "unavailable",
         "input": 0,
@@ -37,15 +38,15 @@ def parse_transcript_tokens(
     }
 
     if not path.exists() or not path.is_file():
-        return result
+        return empty_result
 
-    total_input = 0
-    total_output = 0
-    total_cache_creation = 0
-    total_cache_read = 0
-    lines_parsed = 0
+    def _count_entries(filter_by_session: bool) -> tuple[int, int, int, int, int]:
+        total_input = 0
+        total_output = 0
+        total_cache_creation = 0
+        total_cache_read = 0
+        lines_parsed = 0
 
-    try:
         with open(path, "r", encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
@@ -56,11 +57,10 @@ def parse_transcript_tokens(
                 except json.JSONDecodeError:
                     continue
 
-                # Filter by session_id if provided
-                if session_id and entry.get("session_id") != session_id:
-                    continue
+                if filter_by_session and session_id:
+                    if entry.get("session_id") != session_id:
+                        continue
 
-                # Try multiple known usage field locations (Claude Code versions vary)
                 usage = _extract_usage(entry)
                 if usage:
                     total_input += usage.get("input_tokens", 0)
@@ -69,21 +69,35 @@ def parse_transcript_tokens(
                     total_cache_read += usage.get("cache_read_input_tokens", 0)
                     lines_parsed += 1
 
+        return total_input, total_output, total_cache_creation, total_cache_read, lines_parsed
+
+    try:
+        # First pass: try with session_id filter
+        if session_id:
+            inp, out, cc, cr, parsed = _count_entries(filter_by_session=True)
+            if parsed == 0:
+                # Session ID didn't match anything — fall back to unfiltered
+                inp, out, cc, cr, parsed = _count_entries(filter_by_session=False)
+        else:
+            inp, out, cc, cr, parsed = _count_entries(filter_by_session=False)
+
     except (OSError, UnicodeDecodeError):
-        result["source_status"] = "unavailable"
-        return result
+        return empty_result
 
-    if lines_parsed > 0:
-        result["source_status"] = "available"
-        result["input"] = total_input
-        result["output"] = total_output
-        result["cache_creation_input"] = total_cache_creation
-        result["cache_read_input"] = total_cache_read
-        result["total"] = total_input + total_output + total_cache_creation + total_cache_read
+    if parsed > 0:
+        return {
+            "source": "transcript",
+            "source_status": "available",
+            "input": inp,
+            "output": out,
+            "cache_creation_input": cc,
+            "cache_read_input": cr,
+            "total": inp + out + cc + cr,
+        }
     else:
-        result["source_status"] = "partial"  # file exists but no usage data found
-
-    return result
+        result = dict(empty_result)
+        result["source_status"] = "partial"
+        return result
 
 
 def _extract_usage(entry: dict) -> Optional[dict]:

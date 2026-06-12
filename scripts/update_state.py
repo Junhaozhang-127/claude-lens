@@ -327,6 +327,8 @@ def handle_post_tool_use(state: dict, hook_input: dict) -> dict:
     else:
         state["status"] = "tool_running"
         state["status_text"] = f"工具执行中 ({turn['active_tools']} active)"
+    # Refresh tokens after each tool — transcript has latest usage
+    _refresh_tokens_from_transcript(state, hook_input)
     return state
 
 
@@ -344,6 +346,7 @@ def handle_post_tool_use_failure(state: dict, hook_input: dict) -> dict:
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "count": (state.get("last_error", {}) or {}).get("count", 0) + 1,
     }
+    _refresh_tokens_from_transcript(state, hook_input)
     return state
 
 
@@ -361,6 +364,8 @@ def handle_post_tool_batch(state: dict, hook_input: dict) -> dict:
         state["status_text"] = f"工具执行中 ({turn['active_tools']} active)"
     else:
         state["status"] = "working"
+    # Refresh tokens after batch completes
+    _refresh_tokens_from_transcript(state, hook_input)
     return state
 
 
