@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "session_id": "offline-demo",
+  "transcript_path": null,
+  "cwd": ".",
+  "status": "idle",
+  "status_text": "就绪",
+  "error_level": null,
+  "started_at": "2026-06-12T18:30:00+09:00",
+  "updated_at": "2026-06-12T18:30:00+09:00",
+  "turn": {
+    "id": 0,
+    "started_at": null,
+    "tool_started": 0,
+    "tool_finished": 0,
+    "tool_failed": 0,
+    "active_tools": 0,
+    "last_tool_name": null
+  },
+  "tokens": {
+    "source": "unavailable",
+    "source_status": "unavailable",
+    "input": 0,
+    "output": 0,
+    "cache_creation_input": 0,
+    "cache_read_input": 0,
+    "total": 0
+  },
+  "cost": {
+    "provider": "manual",
+    "model": "unknown",
+    "currency": "CNY",
+    "estimated": null,
+    "rate_source": "manual_config"
+  },
+  "last_error": null,
+  "monitor": {
+    "pid": null,
+    "auto_close_delay": 30,
+    "closing_started_at": null,
+    "close_after_seconds": 30
+  }
+}

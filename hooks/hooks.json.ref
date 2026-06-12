@@ -1,0 +1,162 @@
+{
+  "_comment": "Claude Monitor Hook 注册 — 完整 Hook 覆盖（12/12）",
+  "_usage": "将本文件内容合并到 .claude-plugin/plugin.json 的 hooks 字段，或直接使用 plugin.json（已包含相同配置）。",
+  "_phase": "5",
+
+  "SessionStart": [
+    {
+      "matcher": "startup",
+      "description": "启动监控 TUI 面板，初始化 state.json",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/launch_monitor.py\"",
+          "timeout": 15000
+        }
+      ]
+    }
+  ],
+  "UserPromptSubmit": [
+    {
+      "matcher": "",
+      "description": "用户提交 prompt，status → working",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/update_state.py\" --event user_prompt_submit",
+          "timeout": 10000
+        }
+      ]
+    }
+  ],
+  "Stop": [
+    {
+      "matcher": "",
+      "description": "当前轮次结束，status → idle",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/update_state.py\" --event stop",
+          "timeout": 10000
+        }
+      ]
+    }
+  ],
+  "PermissionRequest": [
+    {
+      "matcher": "",
+      "description": "权限弹窗弹出，status → waiting_user（黄灯）",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/update_state.py\" --event permission_request",
+          "timeout": 5000
+        }
+      ]
+    }
+  ],
+  "PermissionDenied": [
+    {
+      "matcher": "",
+      "description": "用户拒绝权限，status → permission_denied（黄灯）",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/update_state.py\" --event permission_denied",
+          "timeout": 5000
+        }
+      ]
+    }
+  ],
+  "Notification": [
+    {
+      "matcher": "",
+      "description": "Claude 向用户发送通知，status → waiting_user（黄灯）",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/update_state.py\" --event notification",
+          "timeout": 5000
+        }
+      ]
+    }
+  ],
+  "PreToolUse": [
+    {
+      "matcher": "",
+      "description": "工具调用开始，tool_started++ / active_tools++，status → tool_running（红灯）",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/update_state.py\" --event pre_tool_use",
+          "timeout": 5000
+        }
+      ]
+    }
+  ],
+  "PostToolUse": [
+    {
+      "matcher": "",
+      "description": "工具调用完成，tool_finished++ / active_tools--",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/update_state.py\" --event post_tool_use",
+          "timeout": 5000
+        }
+      ]
+    }
+  ],
+  "PostToolUseFailure": [
+    {
+      "matcher": "",
+      "description": "工具调用失败，tool_failed++ / active_tools--，status → recoverable_error（黄灯）",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/update_state.py\" --event post_tool_use_failure",
+          "timeout": 5000
+        }
+      ]
+    }
+  ],
+  "PostToolBatch": [
+    {
+      "matcher": "",
+      "description": "并行工具批次结束，批量校准 active_tools",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/update_state.py\" --event post_tool_batch",
+          "timeout": 5000
+        }
+      ]
+    }
+  ],
+  "StopFailure": [
+    {
+      "matcher": "",
+      "description": "当前轮次因 API 错误中断，status → recoverable_error（黄灯）",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/update_state.py\" --event stop_failure",
+          "timeout": 5000
+        }
+      ]
+    }
+  ],
+  "SessionEnd": [
+    {
+      "matcher": "",
+      "description": "会话结束，写入 closing 状态（快速返回，不阻塞）",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python \"<PLUGIN_ROOT>/scripts/write_closing_state.py\"",
+          "timeout": 5000
+        }
+      ]
+    }
+  ]
+}

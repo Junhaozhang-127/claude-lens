@@ -1,0 +1,158 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "claude-monitor",
+  "version": "0.5.0",
+  "description": "Claude Code 工作状态状态栏监控 — 三色信号灯 + 工具活动 + Token 估算",
+  "author": {
+    "name": "Junhaozhang-127"
+  },
+  "license": "MIT",
+  "keywords": ["monitor", "status", "statusline", "status-bar", "dashboard"],
+
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/launch_monitor.py\"",
+            "timeout": 15000
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/update_state.py\" --event user_prompt_submit",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/update_state.py\" --event stop",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/update_state.py\" --event permission_request",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "PermissionDenied": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/update_state.py\" --event permission_denied",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/update_state.py\" --event notification",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/update_state.py\" --event pre_tool_use",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/update_state.py\" --event post_tool_use",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/update_state.py\" --event post_tool_use_failure",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "PostToolBatch": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/update_state.py\" --event post_tool_batch",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/update_state.py\" --event stop_failure",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/SmartManufacturingWorkshop/program/Skill/claude-monitor-design/scripts/write_closing_state.py\"",
+            "timeout": 5000
+          }
+        ]
+      }
+    ]
+  }
+}

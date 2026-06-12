@@ -1,0 +1,18 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "claude-monitor-marketplace",
+  "description": "Claude Monitor — Claude Code 工作状态可视化监控面板插件市场",
+  "owner": {
+    "name": "Junhaozhang-127",
+    "url": "https://github.com/Junhaozhang-127"
+  },
+  "plugins": [
+    {
+      "name": "claude-monitor",
+      "description": "Claude Code 工作状态可视化监控面板 — 三色信号灯 + 工具活动 + Token 估算",
+      "version": "0.5.0",
+      "source": "./",
+      "strict": false
+    }
+  ]
+}
